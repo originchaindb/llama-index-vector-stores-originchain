@@ -6,7 +6,7 @@ import math
 import os
 
 from llama_index.core.vector_stores.types import VectorStoreQuery
-from originchain import OriginChain
+from originchain import Client
 
 from llama_index.vector_stores.originchain import OriginChainVectorStore
 
@@ -27,7 +27,7 @@ def required(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
-    for name in ["OC_BASE_URL", "OC_TENANT", "OC_BEARER"]:
+    for name in ["OC_URL", "OC_TOKEN"]:
         required(name)
     table = required("OC_TABLE")
     vector = json.loads(required("OC_QUERY_VECTOR"))
@@ -46,7 +46,7 @@ def main():
     db_key = os.environ.get("OC_DB_KEY")
     if bool(db_user) != bool(db_key):
         raise ValueError("Set both OC_DB_USER and OC_DB_KEY, or neither")
-    with OriginChain.from_env(db_user=db_user, db_key=db_key, timeout=30, max_retries=0) as client:
+    with Client.from_env(db_user=db_user, db_key=db_key, timeout=30, max_retries=0) as client:
         print(json.dumps(search(client, table, vector), indent=2))
 
 

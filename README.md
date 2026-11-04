@@ -3,7 +3,7 @@
 Store embedded LlamaIndex nodes in OriginChainDB, retrieve their text and
 metadata, and delete all nodes belonging to a source document.
 
-**Status:** `0.1.0rc1` preview. **License:** Proprietary; the existing license
+**Status:** `0.2.0rc1` source candidate (unpublished). **License:** Proprietary; the existing license
 declaration is unchanged. No open-source license is granted by this release.
 
 ## Repository structure
@@ -19,24 +19,24 @@ Start with the [runnable examples](examples/README.md). For setup, tests and pac
 
 ## Install
 
-Requires Python 3.10+, LlamaIndex Core 0.11 or newer (below 1.0), and the
-OriginChain Python SDK 0.10.0rc1 or newer (below 1.0). These commands install a pinned development version of the core SDK and the
-existing adapter preview. Git must be installed; the adapter is not on PyPI.
+Requires Python 3.10+, LlamaIndex Core 0.11 or newer (below 1.0), and OriginChain Python SDK
+1.0.0rc1 or newer (below 2.0). Install the pinned SDK source first; package
+publication is paused. Git is required.
 
-```bash
-python -m pip install "originchain @ git+https://github.com/originchaindb/originchaindb-python.git@944cd410ffb11110c00ce925c0c609e11862916b"
-python -m pip install https://github.com/originchaindb/llama-index-vector-stores-originchain/releases/download/v0.1.0-rc.1/llama_index_vector_stores_originchain-0.1.0rc1-py3-none-any.whl
+```sh
+python -m pip install "originchain @ git+https://github.com/originchaindb/originchaindb-python.git@a85801835902e3981c0829379700bc912cb3cb92"
+git clone https://github.com/originchaindb/llama-index-vector-stores-originchain.git
+cd llama-index-vector-stores-originchain
+python -m pip install .
 ```
 
-The core SDK remains imported as `originchain`; its maintained repository is
-`originchaindb-python`. This source pin is `0.11.0.dev0`, which is unreleased.
-The adapter's `0.1.0rc1` release and proprietary license are unchanged. See the
-[SDK support matrix](https://github.com/originchaindb/.github/blob/main/SDK-SUPPORT.md) for the distinction between source verification and
-published packages.
+The Python import remains `originchain`. See the
+[SDK support matrix](https://github.com/originchaindb/.github/blob/main/SDK-SUPPORT.md)
+for verified commits and package availability.
 
 ## Store, query and delete a node
 
-Set `OC_BASE_URL`, `OC_TENANT` and `OC_BEARER` to your database connection values
+Set `OC_URL` and `OC_TOKEN` to your database connection values
 through your environment or secrets manager.
 
 The example creates a content schema, stores one node, queries it with a metadata
@@ -54,9 +54,9 @@ from llama_index.core.vector_stores.types import (
     VectorStoreQuery,
 )
 from llama_index.vector_stores.originchain import OriginChainVectorStore
-from originchain import OriginChain
+from originchain import Client
 
-with OriginChain.from_env() as db:
+with Client.from_env() as db:
     db.schemas.register("""
 namespace = "sdk_examples"
 table = "llamaindex_nodes"
@@ -82,27 +82,27 @@ ty = "str"
         text_schema="sdk_examples.llamaindex_nodes",
         dim=2,
     )
-    store.add([
-        TextNode(
-            id_="example-chunk-1",
-            text="Returns are accepted within 30 days.",
-            embedding=[1.0, 0.0],
-            metadata={"topic": "returns"},
-            relationships={
-                NodeRelationship.SOURCE: RelatedNodeInfo(node_id="example-policy")
-            },
+    store.add(
+        [
+            TextNode(
+                id_="example-chunk-1",
+                text="Returns are accepted within 30 days.",
+                embedding=[1.0, 0.0],
+                metadata={"topic": "returns"},
+                relationships={NodeRelationship.SOURCE: RelatedNodeInfo(node_id="example-policy")},
+            )
+        ]
+    )
+    result = store.query(
+        VectorStoreQuery(
+            query_embedding=[1.0, 0.0],
+            similarity_top_k=2,
+            filters=MetadataFilters(
+                condition=FilterCondition.AND,
+                filters=[MetadataFilter(key="topic", value="returns", operator=FilterOperator.EQ)],
+            ),
         )
-    ])
-    result = store.query(VectorStoreQuery(
-        query_embedding=[1.0, 0.0],
-        similarity_top_k=2,
-        filters=MetadataFilters(
-            condition=FilterCondition.AND,
-            filters=[MetadataFilter(
-                key="topic", value="returns", operator=FilterOperator.EQ
-            )],
-        ),
-    ))
+    )
     for node, score in zip(result.nodes or [], result.similarities or []):
         print(node.node_id, node.get_content(), score, node.ref_doc_id)
 
@@ -173,3 +173,22 @@ python -m build
 
 Tests use real LlamaIndex types and mocked HTTP. Separate live database results
 and package checksums are attached to the [GitHub release](https://github.com/originchaindb/llama-index-vector-stores-originchain/releases/tag/v0.1.0-rc.1).
+
+## Client integration and upgrades
+
+You own the client and close it after the store is no longer needed. Pass the
+same configured `Client` to the store; its token provider, HTTP transport, timeout,
+and local request observer apply to every adapter operation. Set `OC_URL` to the
+complete database URL from Connect and `OC_TOKEN` to the scoped bearer token.
+
+For rotating credentials, construct `Client(url=..., token_provider=...)` with a
+callback that reads your current credential cache. A 401 is returned to the
+application without an automatic refresh or replay. The next call reads the
+provider again. Diagnostics contain request metadata, never document text or
+embeddings.
+
+Version 0.2 requires the rebuilt Python SDK 1.0 candidate. Existing store methods
+are preserved. Replace legacy `OriginChain(base_url=..., tenant=..., bearer=...)`
+setup with `Client(url=..., token=...)`; use the complete URL supplied by Connect.
+No vector re-embedding is required by this client upgrade. Stored embeddings must
+still match the index dimension and model.
