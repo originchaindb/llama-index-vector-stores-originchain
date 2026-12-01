@@ -18,7 +18,7 @@ classifiers = [
 ]
 dependencies = [
   "llama-index-core>=0.11.0,<1",
-  "originchain>=1.0.0rc1,<2",
+  "originchaindb>=1.0.0rc1,<2",
 ]
 
 [project.optional-dependencies]

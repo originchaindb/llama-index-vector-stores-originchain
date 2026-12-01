@@ -24,7 +24,7 @@ Requires Python 3.10+, LlamaIndex Core 0.11 or newer (below 1.0), and OriginChai
 publication is paused. Git is required.
 
 ```sh
-python -m pip install "originchain @ git+https://github.com/originchaindb/originchaindb-python.git@a85801835902e3981c0829379700bc912cb3cb92"
+python -m pip install "originchaindb @ git+https://github.com/originchaindb/originchaindb-python.git@64805b5c519dc3969e26766b2352542be7d834b7"
 git clone https://github.com/originchaindb/llama-index-vector-stores-originchain.git
 cd llama-index-vector-stores-originchain
 python -m pip install .
